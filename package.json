@@ -1,0 +1,15 @@
+{
+  "name": "genshin-vos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Overlay a Genshin-style rhythm-game UI on a performance video, driven by a midi file.",
+  "scripts": {
+    "build:chart": "node src/build-chart.mjs",
+    "render": "node src/render.mjs",
+    "preview": "node src/preview.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.80"
+  }
+}

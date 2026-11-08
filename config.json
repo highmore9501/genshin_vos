@@ -1,0 +1,22 @@
+{
+  "performanceVideo": "H:\\音乐人偶教程\\作品\\高山流水CN.mp4",
+  "midiFile": "C:\\Users\\BigHippo78\\Music\\ncm-out\\midi\\华夏民族乐团 - 高山流水 (古筝独奏).mid",
+  "output": "out\\高山流水_原神UI.mp4",
+  "title": "",
+  "difficulty": "传说",
+  "uid": "342662828",
+  "fps": 60,
+  "width": 1920,
+  "height": 1080,
+  "laneCount": 6,
+  "longNoteThreshold": 1.0,
+  "fallSpeed": 1980,
+  "randomSeed": 20261108,
+  "syncOffset": 0,
+  "fadeInSeconds": 0,
+  "fadeOutSeconds": 0,
+  "uiEnd": 0,
+  "encoder": "libx264",
+  "crf": 18,
+  "preset": "veryfast"
+}
