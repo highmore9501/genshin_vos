@@ -45,6 +45,7 @@ export function buildChart(parsedMidi, options) {
       pitch: source.pitch,
       velocity: source.velocity,
       channel: source.channel,
+      trackIndex: source.trackIndex,
     });
   }
   notes.sort((left, right) => left.onset - right.onset || right.pitch - left.pitch);
@@ -119,6 +120,7 @@ export function buildChart(parsedMidi, options) {
         duration: Number(item.duration.toFixed(4)),
         pitch: item.pitch,
         velocity: item.velocity,
+        trackIndex: item.trackIndex,
         lane,
         type: isLong ? "long" : "short",
         comboBefore,

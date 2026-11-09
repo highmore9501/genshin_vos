@@ -26,12 +26,32 @@ function readJson(filePath) {
   return JSON.parse(readFileSync(filePath, "utf8"));
 }
 
+/**
+ * 轨道号：接受 `2`、`"2"`、`"2,3"`、`[2,3]`；空值表示「全部轨道」。
+ * 允许重复，去重与排序交给解析器，这里只做格式归一。
+ */
+export function parseTrackList(value) {
+  if (value === undefined || value === null || value === "" || value === true) return null;
+  const entries = Array.isArray(value) ? value : String(value).split(/[,，\s]+/);
+  const indexes = [];
+  for (const entry of entries) {
+    if (String(entry).trim() === "") continue;
+    const index = Number(entry);
+    if (!Number.isInteger(index) || index < 0) {
+      throw new Error(`midi 轨道号必须是非负整数：${JSON.stringify(entry)}`);
+    }
+    indexes.push(index);
+  }
+  return indexes.length > 0 ? indexes : null;
+}
+
 export function loadConfig(args = {}) {
   const configPath = path.resolve(args.config || path.join(projectRoot, "config.json"));
   const raw = readJson(configPath);
   const config = {
     performanceVideo: args.video || raw.performanceVideo,
     midiFile: args.midi || raw.midiFile,
+    midiTracks: parseTrackList(args.tracks ?? args.track ?? raw.midiTracks),
     output: args.output || raw.output || "out/film.mp4",
     title: args.title ?? raw.title ?? "",
     difficulty: raw.difficulty ?? "传说",

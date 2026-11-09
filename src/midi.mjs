@@ -3,7 +3,12 @@
  *
  * 只做这件事需要的部分：读出所有 note on/off，按 tempo map 换成秒。
  * 支持 format 0/1，running status，SMPTE 时间基准；不支持 format 2 的多序列。
+ *
+ * 轨道选择：一个文件里常有「主旋律 / 伴奏 / 打击」多条轨道，本工具只为选中的轨道出谱面。
+ * 速度（tempo）始终取自全文件（format 1 通常把它放在单独的指挥轨里），与选哪几条轨道无关。
  */
+
+const textDecoder = new TextDecoder("utf-8", { fatal: false });
 
 class ByteReader {
   constructor(bytes) {
@@ -75,14 +80,20 @@ class ByteReader {
   }
 }
 
-function parseTrack(reader, trackIndex) {
+function parseTrack(reader, trackIndex, trackEnd) {
   const events = [];
   let absoluteTick = 0;
   let runningStatus = 0;
+  let name = "";
+  const channels = new Set();
+  const programs = new Set();
 
-  while (reader.offset < reader.bytes.length) {
+  // 只在本轨道的数据范围内解析：midi 的块长度是唯一的边界依据，
+  // 结束标记（FF 2F）后面也可能还有填充字节。
+  while (reader.offset < trackEnd) {
     const delta = reader.vlq();
     absoluteTick += delta;
+    if (reader.offset >= trackEnd) break;
     let status = reader.peekU8();
 
     if (status === 0xff) {
@@ -93,9 +104,13 @@ function parseTrack(reader, trackIndex) {
       if (metaType === 0x51 && length === 3) {
         const microsecondsPerQuarter = (reader.u8() << 16) | (reader.u8() << 8) | reader.u8();
         events.push({ tick: absoluteTick, type: "tempo", microsecondsPerQuarter, trackIndex });
+      } else if (metaType === 0x03) {
+        name = textDecoder.decode(reader.bytes.subarray(reader.offset, reader.offset + length)).replace(/\0.*$/, "").trim();
+        reader.skip(length);
       } else {
         reader.skip(length);
       }
+      if (metaType === 0x2f) break;
       continue;
     }
 
@@ -116,6 +131,7 @@ function parseTrack(reader, trackIndex) {
 
     const command = status & 0xf0;
     const channel = status & 0x0f;
+    channels.add(channel);
 
     if (command === 0x80 || command === 0x90) {
       const note = reader.u8();
@@ -131,14 +147,16 @@ function parseTrack(reader, trackIndex) {
       });
     } else if (command === 0xa0 || command === 0xb0 || command === 0xe0) {
       reader.skip(2);
-    } else if (command === 0xc0 || command === 0xd0) {
+    } else if (command === 0xc0) {
+      programs.add(reader.u8());
+    } else if (command === 0xd0) {
       reader.skip(1);
     } else {
       throw new Error(`midi 轨道 ${trackIndex} 在偏移 ${reader.offset} 处遇到未知状态字节 0x${status.toString(16)}`);
     }
   }
 
-  return { events, endTick: absoluteTick };
+  return { events, endTick: absoluteTick, name, channels: [...channels], programs: [...programs] };
 }
 
 function buildTempoMap(tempoEvents, ticksPerBeat, division) {
@@ -201,9 +219,19 @@ function buildTempoMap(tempoEvents, ticksPerBeat, division) {
 
 /**
  * @param {Uint8Array} bytes
- * @returns {{notes: Array<{onset:number,end:number,duration:number,pitch:number,velocity:number,channel:number}>, durationSeconds:number, trackCount:number, ticksPerBeat:number}}
+ * @param {{ trackIndexes?: number[] | null }} [options] 只取这些轨道的音符；不传或传空数组表示全部轨道。
+ * @returns {{
+ *   notes: Array<{onset:number,end:number,duration:number,pitch:number,velocity:number,channel:number,trackIndex:number}>,
+ *   durationSeconds:number,
+ *   lastNoteEnd:number,
+ *   trackCount:number,
+ *   ticksPerBeat:number,
+ *   format:number,
+ *   tracks: Array<{index:number,name:string,noteCount:number,channels:number[],programs:number[],selected:boolean}>,
+ *   selectedTrackIndexes:number[],
+ * }}
  */
-export function parseMidi(bytes) {
+export function parseMidi(bytes, options = {}) {
   const reader = new ByteReader(bytes);
   const headerChunkType = reader.ascii(4);
   if (headerChunkType !== "MThd") throw new Error(`不是 midi 文件：文件头为 ${JSON.stringify(headerChunkType)}`);
@@ -219,10 +247,14 @@ export function parseMidi(bytes) {
     const length = reader.u32();
     if (chunkType !== "MTrk") throw new Error(`轨道 ${trackIndex} 不是 MTrk，而是 ${JSON.stringify(chunkType)}`);
     const trackStart = reader.offset;
-    tracks.push(parseTrack(reader, trackIndex));
+    tracks.push({ index: trackIndex, ...parseTrack(reader, trackIndex, trackStart + length) });
     reader.offset = trackStart + length;
   }
 
+  const selectedTrackIndexes = resolveTrackIndexes(options.trackIndexes, trackCount);
+  const selected = new Set(selectedTrackIndexes);
+
+  // 速度表取自全文件：format 1 的 tempo 通常单独放在第一条轨道里，与选哪几条轨道无关。
   const allEvents = tracks.flatMap((track) => track.events);
   const tempoEvents = allEvents.filter((event) => event.type === "tempo");
   const ticksPerBeat = division > 0 ? division : 0;
@@ -243,17 +275,21 @@ export function parseMidi(bytes) {
       pitch: start.note,
       velocity: start.velocity,
       channel: start.channel,
+      trackIndex: start.trackIndex,
     });
   };
 
-  for (const event of allEvents) {
-    if (event.type === "noteOn") {
-      const key = `${event.channel}:${event.note}`;
-      if (!active.has(key)) active.set(key, []);
-      active.get(key).push(event);
-    } else if (event.type === "noteOff") {
-      const key = `${event.channel}:${event.note}`;
-      closeNote(key, event.tick);
+  // 同一音高在不同轨道上同时发声是常事（主旋律与伴奏重叠），配对键必须带上轨道号。
+  for (const track of tracks) {
+    if (!selected.has(track.index)) continue;
+    for (const event of track.events) {
+      const key = `${track.index}:${event.channel}:${event.note}`;
+      if (event.type === "noteOn") {
+        if (!active.has(key)) active.set(key, []);
+        active.get(key).push(event);
+      } else if (event.type === "noteOff") {
+        closeNote(key, event.tick);
+      }
     }
   }
 
@@ -272,15 +308,43 @@ export function parseMidi(bytes) {
         pitch: note.pitch,
         velocity: note.velocity,
         channel: note.channel,
+        trackIndex: note.trackIndex,
       };
     })
     .sort((left, right) => left.onset - right.onset || right.pitch - left.pitch);
 
+  const trackSummaries = tracks.map((track) => ({
+    index: track.index,
+    name: track.name,
+    noteCount: track.events.filter((event) => event.type === "noteOn").length,
+    channels: track.channels,
+    programs: track.programs,
+    selected: selected.has(track.index),
+  }));
+
   return {
     notes,
     durationSeconds: tickToSeconds(endTick),
+    lastNoteEnd: notes.length > 0 ? notes[notes.length - 1].end : 0,
     trackCount,
     ticksPerBeat,
     format,
+    tracks: trackSummaries,
+    selectedTrackIndexes,
   };
+}
+
+/** 把配置里的轨道号规整成升序、去重、落在合法范围内的整数列表；空列表表示全部轨道。 */
+function resolveTrackIndexes(requested, trackCount) {
+  const allTrackIndexes = Array.from({ length: trackCount }, (unused, trackIndex) => trackIndex);
+  if (requested === undefined || requested === null) return allTrackIndexes;
+  const list = Array.isArray(requested) ? requested : [requested];
+  if (list.length === 0) return allTrackIndexes;
+  const indexes = list
+    .map((entry) => Number(entry))
+    .filter((entry) => Number.isInteger(entry) && entry >= 0 && entry < trackCount);
+  if (indexes.length === 0) {
+    throw new Error(`指定的 midi 轨道不在文件里：${JSON.stringify(requested)}（文件共 ${trackCount} 轨，编号 0-${trackCount - 1}）`);
+  }
+  return [...new Set(indexes)].sort((left, right) => left - right);
 }

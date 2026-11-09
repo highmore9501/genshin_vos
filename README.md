@@ -10,16 +10,19 @@
 
 ## 快速开始
 
-1. 改 `config.json` 里的两行路径：
+1. 改 `config.json` 里的这几行：
 
 ```json
-"performanceVideo": "H:\\音乐人偶教程\\作品\\高山流水CN.mp4",
-"midiFile": "C:\\Users\\BigHippo78\\Music\\ncm-out\\midi\\华夏民族乐团 - 高山流水 (古筝独奏).mid"
+"performanceVideo": "H:\\音乐人偶教程\\作品\\玛薇卡solo.mp4",
+"midiFile": "C:\\Users\\BigHippo78\\Music\\FullThrottle.mid",
+"midiTracks": [2],
 ```
+
+`midiTracks` 是要取用的轨道号（0 起）；一个文件里常有多轨（主旋律 / 伴奏 / 打击），这里填哪几条，谱面就只用哪几条的音符。留空 `[]` 表示全部轨道。
 
 2. 双击 `render.bat`。
 
-第一次运行会自动 `pnpm install`。整片 3 分 40 秒大约 5 分钟出片（本机 RTX 3060 + i7，libx264 veryfast）。
+第一次运行会自动 `pnpm install`。整片 2 分 44 秒大约 4 分钟出片（本机 RTX 3060 + i7，libx264 veryfast）。
 
 也可以分步跑：
 
@@ -32,14 +35,17 @@ node src/preview.mjs --times 45,60,130   # 抽几帧预览，写到 build/previe
 命令行临时换素材（不改 config.json）：
 
 ```powershell
-node src/render.mjs --video "D:\某演奏.mp4" --midi "D:\某曲.mid" --output "out\某曲.mp4" --title "某曲/传说"
+node src/render.mjs --video "D:\某演奏.mp4" --midi "D:\某曲.mid" --tracks 2 --output "out\某曲.mp4" --title "某曲/传说"
 ```
+
+`--tracks` 也接受逗号分隔的多条轨道（如 `--tracks 2,3`）。
 
 ## 参数
 
 | 字段 | 说明 |
 | --- | --- |
 | `title` | 左上角歌名；留空则从 midi 文件名猜（去掉「艺术家 - 」和末尾括号） |
+| `midiTracks` | 取用的 midi 轨道号数组（0 起），留空表示全部；命令行用 `--tracks` |
 | `difficulty` | 拼在歌名后的难度，默认「传说」 |
 | `uid` | 右下角 UID；留空则不显示 |
 | `fps` | 输出帧率，默认 60 |
@@ -55,7 +61,8 @@ node src/render.mjs --video "D:\某演奏.mp4" --midi "D:\某曲.mid" --output "
 
 ## 谱面规则
 
-- 每个 midi 音符对应一个下落音符；同一时刻的和弦分配不同轨道。
+- 只处理 `midiTracks` 选中的轨道；轨道之间的音符即使音高、通道相同也各自配对（不会被误认成同一个音的开始/结束）。
+- 每个音符对应一个下落音符；同一时刻的和弦分配不同轨道。
 - 相邻两个音符不会落在同一轨道（优先避开正在长按的轨道，避不开时构建日志会报数）。
 - 时长 ≥ `longNoteThreshold` 显示为蓝色长条，否则为黄色圆形音符。
 - 模拟全连全完美：每个音符命中都给连击 +1、判定「完美」、加分；分数百分比 = 当前分 / 全曲满分。
@@ -75,7 +82,7 @@ UI 的坐标、字号、颜色在 `src/ui/layout.mjs`，绘制在 `src/ui/draw.m
 config.json          输入输出与参数
 render.bat           一键出片
 preview.bat          抽帧预览
-src/midi.mjs         midi 解析（format 0/1、running status、tempo map）
+src/midi.mjs         midi 解析（format 0/1、running status、tempo map、按轨道筛选音符）
 src/chart.mjs        谱面生成（轨道分配、长/短、分数）
 src/build-chart.mjs  生成 build/chart.json
 src/ui/              UI 布局、精灵、逐帧绘制
@@ -88,13 +95,11 @@ out/                 成片
 
 ## 本次样片
 
-`out\高山流水_原神UI.mp4`：1920×1080 / 60fps / 3:40，521 个音符全连全完美，24535 分（100.0%）。
-
-源视频自带的片尾卡仍然存在；按「UI 不做 fade」的要求，最后几秒 UI 会压在片尾卡上。换成干净的演奏视频（或后期剪掉片尾）即可，片头片尾由作者单独渲染、单独剪辑。
+`out\玛薇卡solo_原神UI.mp4`：1920×1080 / 60fps / 2:44，1443 个音符（全部来自 midi 第 2 轨 lead）全连全完美，70635 分（100.0%）。
 
 ## 注意
 
 - 字体 `HYWenHei-Extended.ttf` 来自 [cawa-93/HYWenHei-Extended-Font](https://github.com/cawa-93/HYWenHei-Extended-Font)（仓库 MIT）；汉仪文黑的字体版权归汉仪字库所有，这里仅用于个人非商业的粉丝向视频，不要随成片再分发字体文件。
-- 默认素材的演奏视频是 3:40，midi 是 3:40.67；视频末尾会截断最后一个音的尾巴，这是正常的。
+- 演奏视频要比谱面长（或至少对齐）：超出的音符会被丢掉，超出视频的音符尾也会被截断，构建日志里报的是实际进谱的数目。
 - 如果换的视频不是 1920×1080，渲染时会按比例缩放并补黑边（`scale` + `pad`）。
 - `nvenc` 更快，但不同显卡画质略有差异；追求稳定用默认 `libx264`。

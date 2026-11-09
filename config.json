@@ -1,8 +1,9 @@
 {
-  "performanceVideo": "H:\\音乐人偶教程\\作品\\高山流水CN.mp4",
-  "midiFile": "C:\\Users\\BigHippo78\\Music\\ncm-out\\midi\\华夏民族乐团 - 高山流水 (古筝独奏).mid",
-  "output": "out\\高山流水_原神UI.mp4",
-  "title": "",
+  "performanceVideo": "H:\\音乐人偶教程\\作品\\玛薇卡solo.mp4",
+  "midiFile": "C:\\Users\\BigHippo78\\Music\\FullThrottle.mid",
+  "midiTracks": [2],
+  "output": "out\\玛薇卡solo_原神UI.mp4",
+  "title": "Full Throttle",
   "difficulty": "传说",
   "uid": "342662828",
   "fps": 60,
