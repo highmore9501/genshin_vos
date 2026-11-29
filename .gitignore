@@ -4,3 +4,6 @@ out/
 _probe/
 *.log
 plan/
+assets/fonts/*.ttf
+assets/fonts/*.otf
+assets/fonts/*.ttc

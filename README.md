@@ -26,6 +26,8 @@
 
 第一次运行会自动 `pnpm install`。整片 2 分 44 秒大约 4 分钟出片（本机 RTX 3060 + i7，libx264 veryfast）。
 
+字体是可选的：仓库不带字体文件，`fontFile` 默认指向 `assets/fonts/HYWenHei-Extended.ttf`，没放这个文件也能出片，只是会退回系统字体。
+
 也可以分步跑：
 
 ```powershell
@@ -48,6 +50,7 @@ node src/render.mjs --video "D:\某演奏.mp4" --midi "D:\某曲.mid" --tracks 2
 | --- | --- |
 | `title` | 左上角歌名；留空则从 midi 文件名猜（去掉「艺术家 - 」和末尾括号） |
 | `midiTracks` | 取用的 midi 轨道号数组（0 起），留空表示全部；命令行用 `--tracks` |
+| `fontFile` | UI 字体文件（相对 `config.json` 或绝对路径）；留空、或指向不存在的文件时退回系统无衬线字体（Windows 上是微软雅黑） |
 | `difficulty` | 拼在歌名后的难度，默认「传说」 |
 | `uid` | 右下角 UID；留空则不显示 |
 | `fps` | 输出帧率，默认 60 |
@@ -73,7 +76,7 @@ node src/render.mjs --video "D:\某演奏.mp4" --midi "D:\某曲.mid" --tracks 2
 UI 的坐标、字号、颜色在 `src/ui/layout.mjs`，绘制在 `src/ui/draw.mjs`，预渲染精灵（音符、长条头、光环、键帽）在 `src/ui/assets.mjs`。
 
 - 1080p 下七轨中心：310 / 526.5 / 743 / 959.5 / 1176 / 1392.5 / 1609（间距 216.5，正中一列在屏幕中心）；键帽 S D F 空格 J K L，空格键帽里画一个实心方块。判定线 y=921。
-- 字体：`assets/fonts/HYWenHei-Extended.ttf`（原神 UI 同款文黑），中文和数字都用它。
+- 字体：由 `config.json` 的 `fontFile` 决定，默认指向 `assets/fonts/HYWenHei-Extended.ttf`（原神 UI 同款的汉仪文黑）。仓库里不附带任何字体文件，换字体只改这一行，细节见 [`assets/fonts/README.md`](assets/fonts/README.md)。
 - 渲染管线：canvas 逐帧画透明 UI → RGBA 原始像素写入 ffmpeg stdin → 与演奏视频 overlay → H.264。
 - 所有动画都是时间的确定函数，不依赖实时播放，音符在 midi onset 时刻正好到判定线。
 
@@ -89,7 +92,7 @@ src/build-chart.mjs  生成 build/chart.json
 src/ui/              UI 布局、精灵、逐帧绘制
 src/render.mjs       整片渲染
 src/preview.mjs      抽帧预览
-assets/fonts/        HYWenHei 字体
+assets/fonts/        字体目录（不附带字体，见其中的 README）
 build/               chart.json 与预览图
 out/                 成片
 ```
@@ -102,7 +105,7 @@ out/                 成片
 
 ## 注意
 
-- 字体 `HYWenHei-Extended.ttf` 来自 [cawa-93/HYWenHei-Extended-Font](https://github.com/cawa-93/HYWenHei-Extended-Font)（仓库 MIT）；汉仪文黑的字体版权归汉仪字库所有，这里仅用于个人非商业的粉丝向视频，不要随成片再分发字体文件。
+- 字体不在仓库里：`config.json` 的 `fontFile` 默认指向 `assets/fonts/HYWenHei-Extended.ttf`（汉仪文黑，来自 [cawa-93/HYWenHei-Extended-Font](https://github.com/cawa-93/HYWenHei-Extended-Font)，字体版权归汉仪字库，只用于个人非商业的粉丝向视频），你自己放一份到那个位置、或者把 `fontFile` 改成任意 `.ttf` / `.otf` / `.ttc` 就行；不想用汉仪的话留空即可，程序会退回系统字体。字体族名不用管，程序会用内部别名注册它。
 - 演奏视频要比谱面长（或至少对齐）：超出的音符会被丢掉，超出视频的音符尾也会被截断，构建日志里报的是实际进谱的数目。
 - 如果换的视频不是 1920×1080，渲染时会按比例缩放并补黑边（`scale` + `pad`）。
 - `nvenc` 更快，但不同显卡画质略有差异；追求稳定用默认 `libx264`。

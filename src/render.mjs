@@ -3,7 +3,6 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { loadConfig, parseArgs, resolveTitle } from "./config.mjs";
 import { probeVideo, resolveFfmpegTools } from "./media.mjs";
-import { fontDir } from "./paths.mjs";
 import { UiRenderer } from "./ui/draw.mjs";
 
 function formatDuration(seconds) {
@@ -32,7 +31,7 @@ async function main() {
   const duration = Math.max(0, Math.min(video.duration, endSeconds) - startSeconds);
   const totalFrames = Math.max(1, Math.round(duration * config.fps));
 
-  const renderer = new UiRenderer({ chart, config, fontDir });
+  const renderer = new UiRenderer({ chart, config });
   renderer.duration = Math.min(renderer.duration, video.duration);
 
   mkdirSync(path.dirname(config.output), { recursive: true });

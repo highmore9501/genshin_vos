@@ -37,8 +37,6 @@ export const COLORS = {
   longRing: "rgba(255,182,246,0.92)",
 };
 
-export const FONT_FAMILY = "HYWenHei";
-
 export const SIZES = {
   comboNumber: 72,
   comboLabel: 22,

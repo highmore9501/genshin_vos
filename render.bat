@@ -19,11 +19,6 @@ if not exist "node_modules" (
   )
 )
 
-if not exist "assets\fonts\HYWenHei-Extended.ttf" (
-  echo [error] assets\fonts\HYWenHei-Extended.ttf is missing.
-  goto END
-)
-
 echo [1/2] building chart from midi...
 call node src\build-chart.mjs
 if errorlevel 1 goto END

@@ -2,6 +2,7 @@
   "performanceVideo": "H:\\音乐人偶教程\\作品\\玛薇卡solo.mp4",
   "midiFile": "C:\\Users\\BigHippo78\\Music\\FullThrottle.mid",
   "midiTracks": [2],
+  "fontFile": "assets/fonts/HYWenHei-Extended.ttf",
   "output": "out\\玛薇卡solo_原神UI.mp4",
   "title": "Full Throttle",
   "difficulty": "传说",

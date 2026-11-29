@@ -68,6 +68,7 @@ export function loadConfig(args = {}) {
     encoder: raw.encoder ?? "libx264",
     crf: Number(raw.crf ?? 18),
     preset: raw.preset ?? "veryfast",
+    fontFile: args.font === true ? "" : (args.font ?? raw.fontFile ?? ""),
     configPath,
   };
 
@@ -78,6 +79,7 @@ export function loadConfig(args = {}) {
   config.performanceVideo = path.resolve(baseDir, config.performanceVideo);
   config.midiFile = path.resolve(baseDir, config.midiFile);
   config.output = path.resolve(baseDir, config.output);
+  config.fontFile = config.fontFile ? path.resolve(baseDir, String(config.fontFile)) : "";
   config.buildDir = path.join(path.dirname(configPath), "build");
   config.chartPath = path.join(config.buildDir, "chart.json");
   return config;

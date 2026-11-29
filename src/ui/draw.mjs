@@ -2,7 +2,6 @@ import { createCanvas } from "@napi-rs/canvas";
 import path from "node:path";
 import {
   COLORS,
-  FONT_FAMILY,
   JUDGE_LINE_LEFT,
   JUDGE_LINE_RIGHT,
   JUDGE_Y,
@@ -15,7 +14,8 @@ import {
   SIZES,
   laneX,
 } from "./layout.mjs";
-import { createAssets, fourPointStar, registerFonts } from "./assets.mjs";
+import { createAssets, fourPointStar } from "./assets.mjs";
+import { resolveFontStack } from "./fonts.mjs";
 
 const HIT_EFFECT_SECONDS = 0.6;
 const LONG_RELEASE_SECONDS = 0.45;
@@ -47,7 +47,7 @@ function upperBoundByOnset(notes, time) {
 }
 
 export class UiRenderer {
-  constructor({ chart, config, fontDir }) {
+  constructor({ chart, config }) {
     this.chart = chart;
     this.config = config;
     this.width = config.width;
@@ -63,10 +63,16 @@ export class UiRenderer {
     this.fadeOut = config.fadeOutSeconds;
     this.uiEnd = config.uiEnd > 0 ? Math.min(config.uiEnd, this.duration) : this.duration;
 
-    if (!registerFonts(fontDir)) {
-      throw new Error(`找不到 UI 字体：${path.join(fontDir, "HYWenHei-Extended.ttf")}`);
+    const font = resolveFontStack(config.fontFile);
+    this.fontStack = font.stack;
+    if (font.source === "custom") {
+      console.log(`字体   : ${path.basename(font.fontFile)}`);
+    } else if (font.source === "missing") {
+      console.log(`字体   : 找不到 ${config.fontFile}，改用系统字体（微软雅黑 / Noto Sans）`);
+    } else {
+      console.log("字体   : 未指定 fontFile，改用系统字体（微软雅黑 / Noto Sans）");
     }
-    this.assets = createAssets();
+    this.assets = createAssets(this.fontStack);
 
     this.scorePrefix = [0];
     for (const note of this.notes) {
@@ -191,7 +197,7 @@ export class UiRenderer {
   drawUid(ctx) {
     if (!this.uid) return;
     ctx.save();
-    ctx.font = `600 ${SIZES.uid}px ${FONT_FAMILY}`;
+    ctx.font = `600 ${SIZES.uid}px ${this.fontStack}`;
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(255,255,255,0.92)";
@@ -203,7 +209,7 @@ export class UiRenderer {
 
   drawTitle(ctx) {
     ctx.save();
-    ctx.font = `600 ${SIZES.title}px ${FONT_FAMILY}`;
+    ctx.font = `600 ${SIZES.title}px ${this.fontStack}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(243,236,220,0.94)";
@@ -447,7 +453,7 @@ export class UiRenderer {
       if (age < 0.5) {
         const glyphAlpha = clamp((0.5 - age) / 0.2, 0, 1) * 0.9;
         ctx.save();
-        ctx.font = `600 22px ${FONT_FAMILY}`;
+        ctx.font = `600 22px ${this.fontStack}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = `rgba(255,222,130,${glyphAlpha.toFixed(3)})`;
@@ -515,7 +521,7 @@ export class UiRenderer {
     ctx.scale(scale, scale);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `600 54px ${FONT_FAMILY}`;
+    ctx.font = `600 54px ${this.fontStack}`;
 
     ctx.shadowColor = "rgba(255,190,80,0.9)";
     ctx.shadowBlur = 24;
@@ -530,7 +536,7 @@ export class UiRenderer {
     const textWidth = ctx.measureText("完美").width;
     ctx.shadowBlur = 8;
     ctx.fillStyle = "rgba(255,216,126,0.95)";
-    ctx.font = `600 27px ${FONT_FAMILY}`;
+    ctx.font = `600 27px ${this.fontStack}`;
     ctx.fillText("♪", -textWidth / 2 - 32, 8);
     ctx.fillText("♫", textWidth / 2 + 32, 5);
     ctx.restore();
@@ -562,7 +568,7 @@ export class UiRenderer {
     ctx.scale(pulse, pulse);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `600 ${SIZES.comboNumber}px ${FONT_FAMILY}`;
+    ctx.font = `600 ${SIZES.comboNumber}px ${this.fontStack}`;
 
     const text = String(hitCount);
     const textWidth = ctx.measureText(text).width;
@@ -591,7 +597,7 @@ export class UiRenderer {
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `600 19px ${FONT_FAMILY}`;
+    ctx.font = `600 19px ${this.fontStack}`;
     ctx.fillStyle = "rgba(255,255,255,0.94)";
     ctx.shadowColor = "rgba(0,0,0,0.7)";
     ctx.shadowBlur = 4;
@@ -607,7 +613,7 @@ export class UiRenderer {
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.font = `600 ${SIZES.score}px ${FONT_FAMILY}`;
+    ctx.font = `600 ${SIZES.score}px ${this.fontStack}`;
     ctx.shadowColor = "rgba(0,0,0,0.6)";
     ctx.shadowBlur = 6;
     const gradient = ctx.createLinearGradient(50, 0, 330, 0);

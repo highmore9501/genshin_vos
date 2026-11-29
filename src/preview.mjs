@@ -2,7 +2,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { loadConfig, parseArgs } from "./config.mjs";
-import { fontDir } from "./paths.mjs";
 import { UiRenderer } from "./ui/draw.mjs";
 import { run, resolveFfmpegTools } from "./media.mjs";
 
@@ -14,7 +13,6 @@ async function main() {
   const renderer = new UiRenderer({
     chart,
     config,
-    fontDir,
   });
 
   const times = (args.times ? String(args.times) : "10,30,45,60,105,130,215")

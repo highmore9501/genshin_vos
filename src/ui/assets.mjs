@@ -1,14 +1,7 @@
-import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
-import path from "node:path";
-import { COLORS, FONT_FAMILY, KEYCAP_HEIGHT, KEYCAP_WIDTH, LANE_KEYS } from "./layout.mjs";
+import { createCanvas } from "@napi-rs/canvas";
+import { COLORS, KEYCAP_HEIGHT, KEYCAP_WIDTH, LANE_KEYS } from "./layout.mjs";
 
 const SPRITE_SCALE = 2;
-
-export function registerFonts(fontDir) {
-  const fontPath = path.join(fontDir, "HYWenHei-Extended.ttf");
-  GlobalFonts.registerFromPath(fontPath, FONT_FAMILY);
-  return GlobalFonts.families.some((family) => family.family === FONT_FAMILY);
-}
 
 export function makeSprite(designWidth, designHeight, draw) {
   const canvas = createCanvas(designWidth * SPRITE_SCALE, designHeight * SPRITE_SCALE);
@@ -221,7 +214,7 @@ function createHitRing() {
   });
 }
 
-function createKeycap(keyLabel) {
+function createKeycap(keyLabel, fontStack) {
   return makeSprite(KEYCAP_WIDTH, KEYCAP_HEIGHT, (ctx) => {
     const inset = 1.5;
     const faceWidth = KEYCAP_WIDTH - inset * 2;
@@ -260,7 +253,7 @@ function createKeycap(keyLabel) {
     }
 
     ctx.fillStyle = COLORS.keyInk;
-    ctx.font = `600 20px ${FONT_FAMILY}`;
+    ctx.font = `600 20px ${fontStack}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(keyLabel, KEYCAP_WIDTH / 2, KEYCAP_HEIGHT / 2 + 0.5);
@@ -279,13 +272,13 @@ function createGoldStar() {
   });
 }
 
-export function createAssets() {
+export function createAssets(fontStack) {
   return {
     shortNote: createShortNote(),
     longHead: createLongHead(),
     keyGlow: createKeyGlow(),
     hitRing: createHitRing(),
-    keycaps: LANE_KEYS.map((keyLabel) => createKeycap(keyLabel)),
+    keycaps: LANE_KEYS.map((keyLabel) => createKeycap(keyLabel, fontStack)),
     goldStar: createGoldStar(),
   };
 }
