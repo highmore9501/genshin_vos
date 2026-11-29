@@ -52,7 +52,7 @@ The one-click scripts are Windows `.bat` files; on other platforms run the node 
 | --- | --- |
 | `title` | Song name in the top-left corner; empty means "guess it from the MIDI file name" (drops a leading `Artist - ` and a trailing parenthesised part) |
 | `midiTracks` | MIDI track numbers to use (0-based), empty means all; the CLI flag is `--tracks` |
-| `fontFile` | UI font file, relative to `config.json` or absolute; empty or missing falls back to the system sans-serif font (Microsoft YaHei on Windows) |
+| `fontFile` | UI font file, relative to `config.json` or absolute; empty or missing falls back to the system sans-serif font (Microsoft YaHei on Windows); the CLI flag is `--font` |
 | `difficulty` | Difficulty suffix appended to the title, default `传说` ("Legend") |
 | `uid` | UID in the bottom-right corner; empty hides it |
 | `fps` | Output frame rate, default 60 |
