@@ -1,6 +1,6 @@
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import path from "node:path";
-import { COLORS, FONT_FAMILY, LANE_KEYS, SIZES } from "./layout.mjs";
+import { COLORS, FONT_FAMILY, KEYCAP_HEIGHT, KEYCAP_WIDTH, LANE_KEYS } from "./layout.mjs";
 
 const SPRITE_SCALE = 2;
 
@@ -221,29 +221,49 @@ function createHitRing() {
   });
 }
 
-function createKeycap(letter) {
-  return makeSprite(40, 33, (ctx) => {
+function createKeycap(keyLabel) {
+  return makeSprite(KEYCAP_WIDTH, KEYCAP_HEIGHT, (ctx) => {
+    const inset = 1.5;
+    const faceWidth = KEYCAP_WIDTH - inset * 2;
+    const faceHeight = KEYCAP_HEIGHT - inset * 2;
+
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.5)";
     ctx.shadowBlur = 7;
     ctx.shadowOffsetY = 3;
-    roundedRectPath(ctx, 1.5, 1.5, 37, 30, 6);
+    roundedRectPath(ctx, inset, inset, faceWidth, faceHeight, 6);
     ctx.fillStyle = COLORS.keyFace;
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    roundedRectPath(ctx, 1.5, 1.5, 37, 30, 6);
+    roundedRectPath(ctx, inset, inset, faceWidth, faceHeight, 6);
     ctx.strokeStyle = "rgba(255,255,255,0.7)";
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
 
+    if (keyLabel === "space") {
+      // 空格键没有字母，用一块实心方块代替。
+      const squareSize = 13;
+      roundedRectPath(
+        ctx,
+        (KEYCAP_WIDTH - squareSize) / 2,
+        (KEYCAP_HEIGHT - squareSize) / 2,
+        squareSize,
+        squareSize,
+        2.5,
+      );
+      ctx.fillStyle = COLORS.keyInk;
+      ctx.fill();
+      return;
+    }
+
     ctx.fillStyle = COLORS.keyInk;
     ctx.font = `600 20px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(letter, 20, 17);
+    ctx.fillText(keyLabel, KEYCAP_WIDTH / 2, KEYCAP_HEIGHT / 2 + 0.5);
   });
 }
 
@@ -265,7 +285,7 @@ export function createAssets() {
     longHead: createLongHead(),
     keyGlow: createKeyGlow(),
     hitRing: createHitRing(),
-    keycaps: LANE_KEYS.map((letter) => createKeycap(letter)),
+    keycaps: LANE_KEYS.map((keyLabel) => createKeycap(keyLabel)),
     goldStar: createGoldStar(),
   };
 }

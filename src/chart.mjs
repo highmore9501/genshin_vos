@@ -1,34 +1,51 @@
 /**
- * 把 midi 音符表排成六轨谱面。
+ * 把 midi 音符表排成七轨谱面。
  *
  * 规则：
- *  - 同一时刻发声的音符（和弦）分配到互不相同的轨道；
- *  - 任何两个相邻音符（按时间顺序）不落在同一轨道；
- *  - 优先避开正在长按的轨道，避不开时允许穿过，并在 summary 里计数。
- *  - 轨道选择使用固定种子，重跑结果一致。
+ *  - 列按音名排：从左到右 A B C D E F G，每个音符落在自己音名的那一列，整体看起来接近一份乐谱；
+ *  - 带升降号的音吸附到它下方最近的天然音名（C♯ 落 C、B♭ 落 A）；
+ *  - 同一时刻同一音名、只是八度不同的音符只有一列可用，多出来的挪到最近的空列，并在 summary 里计数；
+ *  - 每个音符命中都给连击 +1、判定「完美」、加分，模拟全连全完美。
  */
 
-function mulberry32(seed) {
-  let state = seed >>> 0;
-  return function random() {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
+/** 列号从左到右对应的音名。 */
+export const LANE_NOTE_NAMES = ["A", "B", "C", "D", "E", "F", "G"];
+
+/** 12 个半音各自归属的天然音名：升号、降号都往下靠到前一个天然音。 */
+const NATURAL_PITCH_CLASS = [0, 0, 2, 2, 4, 5, 5, 7, 7, 9, 9, 11];
+
+const LANE_BY_NATURAL_PITCH_CLASS = new Map([
+  [9, 0], // A
+  [11, 1], // B
+  [0, 2], // C
+  [2, 3], // D
+  [4, 4], // E
+  [5, 5], // F
+  [7, 6], // G
+]);
+
+/** 音高（midi 号）→ 列号：取音名，升降号往下吸附到天然音。 */
+export function laneForPitch(pitch) {
+  const pitchClass = ((pitch % 12) + 12) % 12;
+  return LANE_BY_NATURAL_PITCH_CLASS.get(NATURAL_PITCH_CLASS[pitchClass]);
 }
 
-function pickRandom(items, random) {
-  return items[Math.floor(random() * items.length)];
+/** 从 preferredLane 往两边找最近的空列；全占满时返回 -1。 */
+function nearestFreeLane(preferredLane, usedLanes, laneCount) {
+  for (let distance = 1; distance < laneCount; distance += 1) {
+    for (const direction of [-1, 1]) {
+      const candidate = preferredLane + direction * distance;
+      if (candidate >= 0 && candidate < laneCount && !usedLanes.has(candidate)) return candidate;
+    }
+  }
+  return -1;
 }
 
 export function buildChart(parsedMidi, options) {
-  const laneCount = options.laneCount ?? 6;
+  const laneCount = LANE_NOTE_NAMES.length;
   const longNoteThreshold = options.longNoteThreshold ?? 1.0;
   const syncOffset = options.syncOffset ?? 0;
   const duration = options.duration;
-  const random = mulberry32(options.randomSeed ?? 20261108);
 
   const notes = [];
   for (const source of parsedMidi.notes) {
@@ -63,8 +80,8 @@ export function buildChart(parsedMidi, options) {
   }
 
   const activeLongs = [];
-  let previousLane = -1;
   let longOverlapCount = 0;
+  let octaveCollisionCount = 0;
   let maxConcurrentLongs = 0;
   const laneUse = new Array(laneCount).fill(0);
   const chartNotes = [];
@@ -81,24 +98,16 @@ export function buildChart(parsedMidi, options) {
     const orderedItems = group.items.slice().sort((left, right) => right.pitch - left.pitch);
 
     for (const item of orderedItems) {
-      const forbidden = new Set(usedInGroup);
-      if (previousLane >= 0) forbidden.add(previousLane);
-      let pool = [];
-      for (let lane = 0; lane < laneCount; lane += 1) {
-        if (!forbidden.has(lane)) pool.push(lane);
-      }
-      if (pool.length === 0) {
-        // 和弦数量接近轨道数时，先保证同组不重复，允许和上一个音符同轨。
-        pool = [];
-        for (let lane = 0; lane < laneCount; lane += 1) {
-          if (!usedInGroup.has(lane)) pool.push(lane);
+      const preferredLane = laneForPitch(item.pitch);
+      let lane = preferredLane;
+      if (usedInGroup.has(lane)) {
+        // 同一时刻八度重复的同一个音名：只有一列能画，挪到最近的空列。
+        const shiftedLane = nearestFreeLane(preferredLane, usedInGroup, laneCount);
+        if (shiftedLane >= 0) {
+          lane = shiftedLane;
+          octaveCollisionCount += 1;
         }
       }
-      if (pool.length === 0) pool = Array.from({ length: laneCount }, (unused, lane) => lane);
-
-      const freePool = pool.filter((lane) => !busyLanes.has(lane));
-      const candidates = freePool.length > 0 ? freePool : pool;
-      const lane = pickRandom(candidates, random);
 
       const isLong = item.duration >= longNoteThreshold;
       const comboBefore = combo;
@@ -111,7 +120,6 @@ export function buildChart(parsedMidi, options) {
 
       laneUse[lane] += 1;
       usedInGroup.add(lane);
-      previousLane = lane;
 
       chartNotes.push({
         index: chartNotes.length,
@@ -129,9 +137,9 @@ export function buildChart(parsedMidi, options) {
       });
     }
 
-    const groupNoteIndexes = chartNotes.slice(chartNotes.length - orderedItems.length).map((note) => note.index);
-    groups[groups.indexOf(group)].noteIndexes = groupNoteIndexes;
-    groups[groups.indexOf(group)].laneIndexes = groupNoteIndexes.map((noteIndex) => chartNotes[noteIndex].lane);
+    const groupNotes = chartNotes.slice(chartNotes.length - orderedItems.length);
+    group.noteIndexes = groupNotes.map((note) => note.index);
+    group.laneIndexes = groupNotes.map((note) => note.lane);
   }
 
   const finalScore = score;
@@ -143,8 +151,8 @@ export function buildChart(parsedMidi, options) {
       duration,
       fps: options.fps ?? 60,
       laneCount,
+      laneNoteNames: LANE_NOTE_NAMES,
       longNoteThreshold,
-      randomSeed: options.randomSeed ?? 20261108,
       syncOffset,
     },
     notes: chartNotes,
@@ -162,6 +170,7 @@ export function buildChart(parsedMidi, options) {
       finalScore: Number(finalScore.toFixed(2)),
       maxConcurrentLongs,
       longOverlapCount,
+      octaveCollisionCount,
       laneUse,
     },
   };

@@ -3,13 +3,17 @@
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 
-export const LANE_COUNT = 6;
+export const LANE_COUNT = 7;
 export const LANE_CENTER_X = 959.5;
 export const LANE_SPACING = 216.5;
 export const JUDGE_Y = 921;
 
 export const LANE_TOP = 64;
 export const LANE_BOTTOM = 921;
+
+export const KEYCAP_WIDTH = 40;
+export const KEYCAP_HEIGHT = 33;
+export const KEYCAP_TOP = 962;
 
 export const COLORS = {
   cream: "#F3ECDC",
@@ -54,4 +58,9 @@ export function laneX(laneIndex) {
   return LANE_CENTER_X + (laneIndex - (LANE_COUNT - 1) / 2) * LANE_SPACING;
 }
 
-export const LANE_KEYS = ["S", "D", "F", "J", "K", "L"];
+/** 判定线左右端点：轨道区两侧各留一点余量。 */
+export const JUDGE_LINE_LEFT = laneX(0) - 38;
+export const JUDGE_LINE_RIGHT = laneX(LANE_COUNT - 1) + 38;
+
+/** 每列下方的键帽；中间是空格键。 */
+export const LANE_KEYS = ["S", "D", "F", "space", "J", "K", "L"];

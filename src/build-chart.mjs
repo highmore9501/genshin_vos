@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadConfig, parseArgs, resolveTitle } from "./config.mjs";
 import { parseMidi } from "./midi.mjs";
-import { buildChart } from "./chart.mjs";
+import { buildChart, LANE_NOTE_NAMES } from "./chart.mjs";
 import { probeVideo } from "./media.mjs";
 
 function describeTracks(parsed) {
@@ -36,10 +36,8 @@ function main() {
   const chart = buildChart(parsed, {
     duration: video.duration,
     fps: config.fps,
-    laneCount: config.laneCount,
     longNoteThreshold: config.longNoteThreshold,
     syncOffset: config.syncOffset,
-    randomSeed: config.randomSeed,
   });
 
   chart.meta.title = resolveTitle(config);
@@ -66,7 +64,10 @@ function main() {
   console.log(`谱面   : ${summary.noteCount} 个音符（长 ${summary.longCount} / 短 ${summary.shortCount}）`);
   console.log(`        首音 ${summary.firstNoteOnset?.toFixed(3)}s，末音结束 ${summary.lastNoteEnd?.toFixed(3)}s`);
   console.log(`        最高同时长按 ${summary.maxConcurrentLongs} 个，长按撞轨 ${summary.longOverlapCount} 次`);
-  console.log(`        轨道分布 ${summary.laneUse.join(" / ")}`);
+  console.log(`        八度同音名 ${summary.octaveCollisionCount} 个（已挪到最近空列）`);
+  console.log(
+    `        列分布 ${summary.laneUse.map((count, lane) => `${LANE_NOTE_NAMES[lane]} ${count}`).join(" / ")}`,
+  );
   console.log(`        满分 ${summary.finalScore}`);
   console.log(`输出   : ${config.chartPath}`);
 }

@@ -3,14 +3,16 @@ import path from "node:path";
 import {
   COLORS,
   FONT_FAMILY,
-  HEIGHT,
+  JUDGE_LINE_LEFT,
+  JUDGE_LINE_RIGHT,
   JUDGE_Y,
+  KEYCAP_HEIGHT,
+  KEYCAP_TOP,
+  KEYCAP_WIDTH,
   LANE_BOTTOM,
   LANE_COUNT,
-  LANE_KEYS,
   LANE_TOP,
   SIZES,
-  WIDTH,
   laneX,
 } from "./layout.mjs";
 import { createAssets, fourPointStar, registerFonts } from "./assets.mjs";
@@ -120,25 +122,26 @@ export class UiRenderer {
     }
 
     // 判定线
-    const lineGradient = ctx.createLinearGradient(360, 0, 1560, 0);
+    const lineGradient = ctx.createLinearGradient(JUDGE_LINE_LEFT - 20, 0, JUDGE_LINE_RIGHT + 20, 0);
     lineGradient.addColorStop(0, "rgba(255,255,255,0)");
     lineGradient.addColorStop(0.08, "rgba(255,255,255,0.55)");
     lineGradient.addColorStop(0.5, "rgba(255,255,255,0.95)");
     lineGradient.addColorStop(0.92, "rgba(255,255,255,0.55)");
     lineGradient.addColorStop(1, "rgba(255,255,255,0)");
+    const lineWidth = JUDGE_LINE_RIGHT - JUDGE_LINE_LEFT;
 
     ctx.save();
     ctx.shadowColor = "rgba(255,255,255,0.85)";
     ctx.shadowBlur = 12;
     ctx.fillStyle = lineGradient;
     ctx.globalAlpha = 0.28;
-    ctx.fillRect(360, JUDGE_Y - 5, 1200, 10);
+    ctx.fillRect(JUDGE_LINE_LEFT, JUDGE_Y - 5, lineWidth, 10);
     ctx.globalAlpha = 0.55;
-    ctx.fillRect(380, JUDGE_Y - 1.6, 1160, 3.2);
+    ctx.fillRect(JUDGE_LINE_LEFT, JUDGE_Y - 1.6, lineWidth, 3.2);
     ctx.restore();
 
     ctx.fillStyle = lineGradient;
-    ctx.fillRect(380, JUDGE_Y - 1.1, 1160, 2.2);
+    ctx.fillRect(JUDGE_LINE_LEFT, JUDGE_Y - 1.1, lineWidth, 2.2);
 
     // 键位圆点与键帽
     for (let lane = 0; lane < LANE_COUNT; lane += 1) {
@@ -151,7 +154,7 @@ export class UiRenderer {
       ctx.fill();
 
       const keycap = this.assets.keycaps[lane];
-      ctx.drawImage(keycap.canvas, x - 20, 962, 40, 33);
+      ctx.drawImage(keycap.canvas, x - KEYCAP_WIDTH / 2, KEYCAP_TOP, KEYCAP_WIDTH, KEYCAP_HEIGHT);
     }
 
     this.drawPauseButton(ctx);
@@ -468,7 +471,7 @@ export class UiRenderer {
       ctx.strokeStyle = "rgba(255,255,255,0.95)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(x - 20, 962, 40, 33, 7);
+      ctx.roundRect(x - KEYCAP_WIDTH / 2, KEYCAP_TOP, KEYCAP_WIDTH, KEYCAP_HEIGHT, 7);
       ctx.stroke();
 
       const glow = ctx.createRadialGradient(x, 978, 6, x, 978, 44);
