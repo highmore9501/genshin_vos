@@ -4,6 +4,8 @@
 
 Turns a performance video into something that looks like a real Genshin Impact rhythm-game run: seven lanes of falling notes, a full combo, a "Perfect" on every note, combo counter and score.
 
+Another project by the same author, **MusicDoll**, turns MIDI into instrument performance animation (its output is what this tool usually takes as input): <https://musicdoll.online>
+
 ## Input and output
 
 - Input: a performance video (1920×1080 / 60 fps recommended) plus the matching MIDI file.
